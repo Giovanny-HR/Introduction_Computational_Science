@@ -11,16 +11,23 @@ import random
 
 from strategies import STRATEGIES
 from game import play_match
+from itertools import product
 
 C, D = "C", "D"
 
+MOVES = [C, D]
+
 # the four situations a memory-1 strategy must answer, in a fixed order.
 # a chromosome's genes 1..4 line up with these.
-KEYS = [(C, C), (C, D), (D, C), (D, D)]
+KEYS = [
+    (me, opp)
+    for me in product(MOVES, repeat=2)
+    for opp in product(MOVES, repeat=2)
+]
 
 
 def random_chromosome():
-    return [random.choice([C, D]) for _ in range(5)]
+    return [random.choice([C, D]) for _ in range(1 + len(KEYS))]
 
 
 def as_function(chrom):
@@ -29,9 +36,14 @@ def as_function(chrom):
     table = dict(zip(KEYS, chrom[1:]))
 
     def strat(me, opp):
-        if not opp:                      # first round, no history yet
+        if len(opp) < 2:
             return first
-        return table[(me[-1], opp[-1])]
+
+        my_history = tuple(me[-2:])
+        opp_history = tuple(opp[-2:])
+
+        return table[(my_history, opp_history)]
+
     return strat
 
 
@@ -52,7 +64,7 @@ def mutate(chrom, rate=0.1):
     return [(D if g == C else C) if random.random() < rate else g for g in chrom]
 
 
-def evolve(generations=30, pop_size=20, rounds=200, seed=0):
+def evolve(generations=100, pop_size=50, rounds=200, seed=0):
     """Run the GA. Returns the best strategy found and the best-score history."""
     random.seed(seed)
     opponents = list(STRATEGIES.values())
