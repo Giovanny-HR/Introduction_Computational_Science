@@ -1,4 +1,4 @@
-# Giovanny Marchena (16641485), <student 2 name> (<student id>)
+# Giovanny Marchena (16641485), Mees van Tol (15822311)
 # genetic algorithm for the tournament
 
 """Genetic algorithm that evolves a memory-1 strategy.
@@ -11,16 +11,23 @@ import random
 
 from strategies import STRATEGIES
 from game import play_match
+from itertools import product
 
 C, D = "C", "D"
 
+MOVES = [C, D]
+
 # the four situations a memory-1 strategy must answer, in a fixed order.
 # a chromosome's genes 1..4 line up with these.
-KEYS = [(C, C), (C, D), (D, C), (D, D)]
+KEYS = [
+    (me, opp)
+    for me in product(MOVES, repeat=2)
+    for opp in product(MOVES, repeat=2)
+]
 
 
 def random_chromosome():
-    return [random.choice([C, D]) for _ in range(5)]
+    return [random.choice([C, D]) for _ in range(1 + len(KEYS))]
 
 
 def as_function(chrom):
@@ -29,9 +36,14 @@ def as_function(chrom):
     table = dict(zip(KEYS, chrom[1:]))
 
     def strat(me, opp):
-        if not opp:                      # first round, no history yet
+        if len(opp) < 2:
             return first
-        return table[(me[-1], opp[-1])]
+
+        my_history = tuple(me[-2:])
+        opp_history = tuple(opp[-2:])
+
+        return table[(my_history, opp_history)]
+
     return strat
 
 
@@ -52,21 +64,44 @@ def mutate(chrom, rate=0.1):
     return [(D if g == C else C) if random.random() < rate else g for g in chrom]
 
 
-def evolve(generations=30, pop_size=20, rounds=200, seed=0):
-    """Run the GA. Returns the best strategy found and the best-score history."""
+def evolve(generations=100, pop_size=50, rounds=200, seed=0, patience=10,
+           tolerance=0.002):
+    """Run the GA. Returns the best strategy found and the best-score history.
+
+    Stops early (convergence) once the best-ever fitness has not improved by
+    more than `tolerance` (as a fraction of itself) for `patience`
+    consecutive generations, instead of always running the full
+    `generations` count. A tolerance is used, not a strict "no improvement",
+    because one opponent (`probabilistic`) is random, so even the exact same
+    elite genome's fitness jitters a little from generation to generation.
+    """
     random.seed(seed)
     opponents = list(STRATEGIES.values())
 
     population = [random_chromosome() for _ in range(pop_size)]
     history = []
+    stall = 0
+    best_ever = float("-inf")
 
     for _ in range(generations):
         ranked = sorted(population, key=lambda c: fitness(c, opponents, rounds),
                         reverse=True)
         best = ranked[0]
-        history.append(fitness(best, opponents, rounds))
+        best_fitness = fitness(best, opponents, rounds)
+        history.append(best_fitness)
 
-        parents = ranked[:pop_size // 2]
+        # tolerance, not a strict "> best_ever": the "probabilistic" opponent
+        # is random, so even the same elite genome's score jitters a little
+        # each generation, and a strict check would basically never trigger.
+        if best_fitness > best_ever * (1 + tolerance):
+            best_ever = best_fitness
+            stall = 0
+        else:
+            stall += 1
+        if stall >= patience:
+            break
+
+        parents = ranked[:pop_size * 3 // 10]
 
         # keep best (elitism), breed the rest
         new_population = [best]
@@ -109,6 +144,7 @@ if __name__ == "__main__":
     for k in KEYS:
         print(f"  after {k} -> {table[k]}")
     print("fitness went:", history)
+    print(f"stopped after {len(history)} generations (converged or hit the cap)")
 
     try:
         save_plot(history)

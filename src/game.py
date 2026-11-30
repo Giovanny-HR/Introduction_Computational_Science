@@ -1,4 +1,4 @@
-# Giovanny Marchena (16641485), <student 2 name> (<student id>)
+# Giovanny Marchena (16641485), Mees van Tol (15822311)
 # one match and the payoff table
 
 """One match between two strategies, scored with the brief's payoff table."""
@@ -38,7 +38,8 @@ def show_match(strat_a, strat_b, name_a="A", name_b="B", rounds=10):
     a_moves, b_moves = [], []
     score_a, score_b = 0, 0
     print(f"{name_a}  vs  {name_b}")
-    print(f"{'round':>5} {name_a:>22} {name_b:>22}   running score")
+    print(f"{'round':>5} {name_a + ' move':>22} {name_b + ' move':>22}   "
+          f"running score ({name_a} - {name_b})")
     for t in range(1, rounds + 1):
         move_a = strat_a(a_moves, b_moves)
         move_b = strat_b(b_moves, a_moves)
@@ -47,4 +48,5 @@ def show_match(strat_a, strat_b, name_a="A", name_b="B", rounds=10):
         a_moves.append(move_a)
         b_moves.append(move_b)
         print(f"{t:>5} {move_a:>22} {move_b:>22}   {score_a} - {score_b}")
-    print(f"final after {rounds} rounds: {name_a} {score_a}, {name_b} {score_b}")
+    print(f"final after {rounds} rounds: {name_a} scored {score_a}, "
+          f"{name_b} scored {score_b}")
